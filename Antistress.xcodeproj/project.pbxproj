@@ -1,0 +1,302 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10100012C9F000100000001 /* AntistressApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200012C9F000100000001 /* AntistressApp.swift */; };
+		A10100022C9F000100000001 /* Toy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200022C9F000100000001 /* Toy.swift */; };
+		A10100032C9F000100000001 /* AudioHapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200032C9F000100000001 /* AudioHapticEngine.swift */; };
+		A10100042C9F000100000001 /* MainShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200042C9F000100000001 /* MainShelfView.swift */; };
+		A10100052C9F000100000001 /* ToyHostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200052C9F000100000001 /* ToyHostView.swift */; };
+		A10100062C9F000100000001 /* SensoryToysViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200062C9F000100000001 /* SensoryToysViews.swift */; };
+		A10100072C9F000100000001 /* PhysicsToysViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200072C9F000100000001 /* PhysicsToysViews.swift */; };
+		A10100082C9F000100000001 /* CalmToysViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200082C9F000100000001 /* CalmToysViews.swift */; };
+		A10100092C9F000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10200092C9F000100000001 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A10000012C9F000100000001 /* Antistress.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Antistress.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10200012C9F000100000001 /* AntistressApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntistressApp.swift; sourceTree = "<group>"; };
+		A10200022C9F000100000001 /* Toy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Toy.swift; sourceTree = "<group>"; };
+		A10200032C9F000100000001 /* AudioHapticEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHapticEngine.swift; sourceTree = "<group>"; };
+		A10200042C9F000100000001 /* MainShelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainShelfView.swift; sourceTree = "<group>"; };
+		A10200052C9F000100000001 /* ToyHostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToyHostView.swift; sourceTree = "<group>"; };
+		A10200062C9F000100000001 /* SensoryToysViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensoryToysViews.swift; sourceTree = "<group>"; };
+		A10200072C9F000100000001 /* PhysicsToysViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysicsToysViews.swift; sourceTree = "<group>"; };
+		A10200082C9F000100000001 /* CalmToysViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalmToysViews.swift; sourceTree = "<group>"; };
+		A10200092C9F000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A102000A2C9F000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10400012C9F000100000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10500012C9F000100000001 = {
+			isa = PBXGroup;
+			children = (
+				A10500022C9F000100000001 /* Antistress */,
+				A10500092C9F000100000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10500022C9F000100000001 /* Antistress */ = {
+			isa = PBXGroup;
+			children = (
+				A10200012C9F000100000001 /* AntistressApp.swift */,
+				A102000A2C9F000100000001 /* Info.plist */,
+				A10200092C9F000100000001 /* Assets.xcassets */,
+				A10500032C9F000100000001 /* Models */,
+				A10500042C9F000100000001 /* Services */,
+				A10500052C9F000100000001 /* Views */,
+			);
+			path = Antistress;
+			sourceTree = "<group>";
+		};
+		A10500032C9F000100000001 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A10200022C9F000100000001 /* Toy.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		A10500042C9F000100000001 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				A10200032C9F000100000001 /* AudioHapticEngine.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		A10500052C9F000100000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A10200042C9F000100000001 /* MainShelfView.swift */,
+				A10200052C9F000100000001 /* ToyHostView.swift */,
+				A10500062C9F000100000001 /* Toys */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A10500062C9F000100000001 /* Toys */ = {
+			isa = PBXGroup;
+			children = (
+				A10200062C9F000100000001 /* SensoryToysViews.swift */,
+				A10200072C9F000100000001 /* PhysicsToysViews.swift */,
+				A10200082C9F000100000001 /* CalmToysViews.swift */,
+			);
+			path = Toys;
+			sourceTree = "<group>";
+		};
+		A10500092C9F000100000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000012C9F000100000001 /* Antistress.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10600012C9F000100000001 /* Antistress */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10700012C9F000100000001 /* Build configuration list for PBXNativeTarget "Antistress" */;
+			buildPhases = (
+				A10800012C9F000100000001 /* Sources */,
+				A10400012C9F000100000001 /* Frameworks */,
+				A10900012C9F000100000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Antistress;
+			productName = Antistress;
+			productReference = A10000012C9F000100000001 /* Antistress.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10A00012C9F000100000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					A10600012C9F000100000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = A10700022C9F000100000001 /* Build configuration list for PBXProject "Antistress" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				vi,
+				Base,
+			);
+			mainGroup = A10500012C9F000100000001;
+			productRefGroup = A10500092C9F000100000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10600012C9F000100000001 /* Antistress */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10900012C9F000100000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10100092C9F000100000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10800012C9F000100000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10100012C9F000100000001 /* AntistressApp.swift in Sources */,
+				A10100022C9F000100000001 /* Toy.swift in Sources */,
+				A10100032C9F000100000001 /* AudioHapticEngine.swift in Sources */,
+				A10100042C9F000100000001 /* MainShelfView.swift in Sources */,
+				A10100052C9F000100000001 /* ToyHostView.swift in Sources */,
+				A10100062C9F000100000001 /* SensoryToysViews.swift in Sources */,
+				A10100072C9F000100000001 /* PhysicsToysViews.swift in Sources */,
+				A10100082C9F000100000001 /* CalmToysViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A10B00012C9F000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A10B00022C9F000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A10B00032C9F000100000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Antistress/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Antistress;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.antistress.relaxation.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A10B00042C9F000100000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Antistress/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Antistress;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.antistress.relaxation.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10700012C9F000100000001 /* Build configuration list for PBXNativeTarget "Antistress" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10B00032C9F000100000001 /* Debug */,
+				A10B00042C9F000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10700022C9F000100000001 /* Build configuration list for PBXProject "Antistress" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10B00012C9F000100000001 /* Debug */,
+				A10B00022C9F000100000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A10A00012C9F000100000001 /* Project object */;
+}
