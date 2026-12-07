@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 // MARK: - 1. Bubble Wrap
 struct BubbleWrapToyView: View {
@@ -235,80 +236,218 @@ struct SwitchesToyView: View {
     }
 }
 
-// MARK: - 4. Squishy Slime
-struct SlimeToyView: View {
-    @State private var dragOffset: CGSize = .zero
-    @State private var squishScale: CGSize = CGSize(width: 1, height: 1)
-    @State private var slimeColor: Color = Color(hex: "#22C55E")
+// MARK: - 4. Squishy Slime (24-node soft-body physics matching Android SlimeSquishView)
+final class SlimePhysicsModel: ObservableObject {
+    let numNodes = 24
+    var nodeAngles: [CGFloat] = []
+    var nodeRadii: [CGFloat] = []
+    var nodeVelocities: [CGFloat] = []
+    var baseRadius: CGFloat = 120
+    @Published var tick: UInt64 = 0
 
-    let slimeColors: [Color] = [
-        Color(hex: "#22C55E"), Color(hex: "#EC4899"),
-        Color(hex: "#06B6D4"), Color(hex: "#A855F7"), Color(hex: "#F59E0B")
-    ]
+    private var lastSquishSoundTime: TimeInterval = 0
+
+    init() {
+        for i in 0..<numNodes {
+            nodeAngles.append((2 * .pi / CGFloat(numNodes)) * CGFloat(i))
+            nodeRadii.append(baseRadius)
+            nodeVelocities.append(0)
+        }
+    }
+
+    func updateBounds(width: CGFloat) {
+        let target = min(width * 0.32, 140)
+        guard abs(target - baseRadius) > 1 else { return }
+        let ratio = target / max(baseRadius, 1)
+        baseRadius = target
+        for i in 0..<numNodes {
+            nodeRadii[i] *= ratio
+        }
+    }
+
+    func step() {
+        let stiffness: CGFloat = 32
+        let damping: CGFloat = 0.88
+        let neighborCoupling: CGFloat = 14
+        var isMoving = false
+
+        for i in 0..<numNodes {
+            let displacement = nodeRadii[i] - baseRadius
+            let force = -stiffness * displacement
+            let prev = (i - 1 + numNodes) % numNodes
+            let next = (i + 1) % numNodes
+            let neighborPull = ((nodeRadii[prev] + nodeRadii[next]) / 2 - nodeRadii[i]) * neighborCoupling
+
+            nodeVelocities[i] += (force + neighborPull) * 0.016
+            nodeVelocities[i] *= damping
+            nodeRadii[i] += nodeVelocities[i]
+
+            if abs(nodeVelocities[i]) > 0.03 || abs(displacement) > 0.3 {
+                isMoving = true
+            }
+        }
+        if isMoving {
+            tick &+= 1
+        }
+    }
+
+    func deform(at location: CGPoint, center: CGPoint) {
+        let dx = location.x - center.x
+        let dy = location.y - center.y
+        let distToCenter = hypot(dx, dy)
+        let touchAngle = atan2(dy, dx)
+
+        for i in 0..<numNodes {
+            var diff = touchAngle - nodeAngles[i]
+            while diff > .pi { diff -= 2 * .pi }
+            while diff < -.pi { diff += 2 * .pi }
+
+            let angleDist = abs(diff)
+            if angleDist < .pi / 3 {
+                let factor = 1 - angleDist / (.pi / 3)
+                let targetRadius = min(max(distToCenter, baseRadius * 0.4), baseRadius * 1.8)
+                nodeRadii[i] += (targetRadius - nodeRadii[i]) * factor * 0.45
+            }
+        }
+
+        let now = CACurrentMediaTime()
+        if now - lastSquishSoundTime > 0.11 {
+            lastSquishSoundTime = now
+            AudioHapticEngine.shared.playSlimeSquish(pitch: 0.9 + Double(distToCenter / 220))
+        }
+        tick &+= 1
+    }
+
+    func reset() {
+        for i in 0..<numNodes {
+            nodeRadii[i] = baseRadius
+            nodeVelocities[i] = 0
+        }
+        AudioHapticEngine.shared.playSlimeSquish(pitch: 1.0)
+        tick &+= 1
+    }
+
+    func slimePath(cx: CGFloat, cy: CGFloat, scale: CGFloat) -> Path {
+        var pts: [CGPoint] = []
+        pts.reserveCapacity(numNodes)
+        for i in 0..<numNodes {
+            let r = nodeRadii[i] * scale
+            let a = nodeAngles[i]
+            pts.append(CGPoint(x: cx + r * cos(a), y: cy + r * sin(a)))
+        }
+        var path = Path()
+        let firstMid = CGPoint(x: (pts[0].x + pts[numNodes - 1].x) / 2, y: (pts[0].y + pts[numNodes - 1].y) / 2)
+        path.move(to: firstMid)
+        for i in 0..<numNodes {
+            let next = (i + 1) % numNodes
+            let mid = CGPoint(x: (pts[i].x + pts[next].x) / 2, y: (pts[i].y + pts[next].y) / 2)
+            path.addQuadCurve(to: mid, control: pts[i])
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct SlimeToyView: View {
+    @StateObject private var model = SlimePhysicsModel()
+    private let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 24) {
-            Text("Chạm, kéo giãn và bóp mềm chất nhờn Slime")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.8))
+        ZStack {
+            Color(hex: "#181413").ignoresSafeArea()
 
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [slimeColor.opacity(0.95), slimeColor.opacity(0.65)],
-                            center: .topLeading,
-                            startRadius: 20,
-                            endRadius: 150
+            VStack(spacing: 12) {
+                Text("Chạm, kéo giãn hoặc ấn lõm chất nhờn Slime")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.75))
+
+                GeometryReader { geo in
+                    let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+                    Canvas { ctx, size in
+                        _ = model.tick
+                        let cx = size.width / 2
+                        let cy = size.height / 2
+                        let r = model.baseRadius
+
+                        // Drop shadow
+                        let shadowPath = model.slimePath(cx: cx + 4, cy: cy + 12, scale: 0.95)
+                        ctx.fill(shadowPath, with: .color(Color.black.opacity(0.24)))
+
+                        // Soft-body slime
+                        let bodyPath = model.slimePath(cx: cx, cy: cy, scale: 1.0)
+                        ctx.fill(
+                            bodyPath,
+                            with: .radialGradient(
+                                Gradient(stops: [
+                                    .init(color: Color(hex: "#4ADE80"), location: 0.0),
+                                    .init(color: Color(hex: "#16A34A"), location: 0.65),
+                                    .init(color: Color(hex: "#14532D"), location: 1.0)
+                                ]),
+                                center: CGPoint(x: cx - r * 0.3, y: cy - r * 0.35),
+                                startRadius: 2,
+                                endRadius: r * 1.3
+                            )
                         )
-                    )
-                    .frame(width: 220, height: 220)
-                    .overlay(
-                        Ellipse()
-                            .fill(Color.white.opacity(0.45))
-                            .frame(width: 72, height: 34)
-                            .rotationEffect(.degrees(-25))
-                            .offset(x: -44, y: -56)
-                    )
-                    .shadow(color: slimeColor.opacity(0.5), radius: 24)
-                    .scaleEffect(x: squishScale.width, y: squishScale.height)
-                    .offset(dragOffset)
+
+                        // Specular highlight gloss arc
+                        let arcRect = CGRect(
+                            x: cx - r * 0.65,
+                            y: cy - r * 0.70,
+                            width: r * 0.85,
+                            height: r * 0.85
+                        )
+                        var arcPath = Path()
+                        arcPath.addArc(
+                            center: CGPoint(x: arcRect.midX, y: arcRect.midY),
+                            radius: arcRect.width / 2,
+                            startAngle: .degrees(190),
+                            endAngle: .degrees(265),
+                            clockwise: false
+                        )
+                        ctx.stroke(
+                            arcPath,
+                            with: .color(Color.white.opacity(0.55)),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                        )
+
+                        // Internal micro-bubbles
+                        let bubbles: [(CGFloat, CGFloat, CGFloat)] = [
+                            (-0.30, 0.10, 6),
+                            (0.20, -0.15, 4),
+                            (0.15, 0.25, 5)
+                        ]
+                        for (ox, oy, br) in bubbles {
+                            let bRect = CGRect(x: cx + r * ox - br, y: cy + r * oy - br, width: br * 2, height: br * 2)
+                            ctx.fill(Path(ellipseIn: bRect), with: .color(Color.white.opacity(0.47)))
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onAppear { model.updateBounds(width: geo.size.width) }
+                    .onChange(of: geo.size.width) { newW in model.updateBounds(width: newW) }
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
-                                let dx = max(-85, min(85, value.translation.width))
-                                let dy = max(-85, min(85, value.translation.height))
-                                let stretchX = 1.0 + abs(dx) / 170.0 - abs(dy) / 340.0
-                                let stretchY = 1.0 + abs(dy) / 170.0 - abs(dx) / 340.0
-                                withAnimation(.interactiveSpring(response: 0.18, dampingFraction: 0.55)) {
-                                    dragOffset = CGSize(width: dx * 0.5, height: dy * 0.5)
-                                    squishScale = CGSize(width: max(0.72, stretchX), height: max(0.72, stretchY))
-                                }
+                                model.deform(at: value.location, center: center)
                             }
                             .onEnded { _ in
-                                AudioHapticEngine.shared.playSlimeSquish()
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.35)) {
-                                    dragOffset = .zero
-                                    squishScale = CGSize(width: 1, height: 1)
-                                }
+                                AudioHapticEngine.shared.playSlimeSquish(pitch: 1.2)
                             }
                     )
-            }
-            .frame(height: 300)
-
-            HStack(spacing: 14) {
-                ForEach(slimeColors, id: \.self) { c in
-                    Circle()
-                        .fill(c)
-                        .frame(width: 36, height: 36)
-                        .overlay(Circle().stroke(Color.white, lineWidth: slimeColor == c ? 3 : 0))
-                        .onTapGesture {
-                            AudioHapticEngine.shared.playSlimeSquish()
-                            withAnimation { slimeColor = c }
-                        }
                 }
+
+                Button("Đặt lại Slime") {
+                    model.reset()
+                }
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(Color(hex: "#16A34A").opacity(0.85)))
             }
+            .padding()
         }
-        .padding()
+        .onReceive(timer) { _ in
+            model.step()
+        }
     }
 }

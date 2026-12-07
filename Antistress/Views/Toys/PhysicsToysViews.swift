@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 // MARK: - 5. Fidget Spinner
 struct FidgetSpinnerToyView: View {
@@ -97,92 +98,276 @@ struct FidgetSpinnerToyView: View {
     }
 }
 
-// MARK: - 6. Newton's Cradle
-struct NewtonsCradleToyView: View {
-    @State private var phase: Double = 0
-    @State private var amplitude: Double = 0.0
-    @State private var lastHalfCycle: Int = 0
-    let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+// MARK: - 6. Newton's Cradle (5-ball pendulum & elastic collision matching Android NewtonsCradleView)
+final class CradlePhysicsModel: ObservableObject {
+    final class Ball {
+        let index: Int
+        var anchorX: CGFloat = 0
+        var anchorY: CGFloat = 0
+        var stringLength: CGFloat = 170
+        var radius: CGFloat = 22
+        var theta: CGFloat = 0
+        var omega: CGFloat = 0
+        var isDragging: Bool = false
+        var currentX: CGFloat = 0
+        var currentY: CGFloat = 0
 
-    var body: some View {
-        VStack(spacing: 24) {
-            Text("Chạm viên bi đầu hoặc cuối để truyền động lượng")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.8))
+        init(index: Int) { self.index = index }
 
-            Canvas { ctx, size in
-                let w = size.width
-                let topY: CGFloat = 30
-                let stringLen: CGFloat = 170
-                let ballR: CGFloat = 24
-                let spacing: CGFloat = ballR * 2
-                let startX = w * 0.5 - spacing * 2
+        func updatePosition() {
+            currentX = anchorX + stringLength * sin(theta)
+            currentY = anchorY + stringLength * cos(theta)
+        }
+    }
 
-                // Top wooden bar
-                ctx.fill(Path(roundedRect: CGRect(x: startX - 50, y: topY - 10, width: spacing * 4 + 100, height: 16), cornerRadius: 8), with: .color(Color(hex: "#64748B")))
+    let balls: [Ball] = (0..<5).map { Ball(index: $0) }
+    @Published var tick: UInt64 = 0
+    private var activeDraggedBall: Ball?
+    private var lastFrameTime: TimeInterval = 0
+    private var configuredSize: CGSize = .zero
 
-                let swing = sin(phase) * amplitude
+    func configureIfNeeded(size: CGSize) {
+        guard size.width > 10, size.height > 10 else { return }
+        if abs(configuredSize.width - size.width) < 1 && abs(configuredSize.height - size.height) < 1 { return }
+        configuredSize = size
 
-                for i in 0..<5 {
-                    let anchorX = startX + CGFloat(i) * spacing
-                    var theta: Double = 0
-                    if i == 0 && swing < 0 { theta = swing }
-                    if i == 4 && swing > 0 { theta = swing }
+        let ballDiameter = min(size.width * 0.12, 48)
+        let ballRadius = ballDiameter / 2
+        let stringLen = size.height * 0.45
+        let startY = size.height * 0.20
+        let centerX = size.width / 2
 
-                    let bx = anchorX + sin(theta) * stringLen
-                    let by = topY + cos(theta) * stringLen
+        for i in 0..<5 {
+            let b = balls[i]
+            b.radius = ballRadius
+            b.stringLength = stringLen
+            b.anchorY = startY
+            b.anchorX = centerX + CGFloat(i - 2) * (ballRadius * 2)
+            b.theta = 0
+            b.omega = 0
+            b.isDragging = false
+            b.updatePosition()
+        }
+        tick &+= 1
+    }
 
-                    let stringPath = Path { p in
-                        p.move(to: CGPoint(x: anchorX, y: topY))
-                        p.addLine(to: CGPoint(x: bx, y: by))
+    func step() {
+        let now = CACurrentMediaTime()
+        defer { lastFrameTime = now }
+        guard lastFrameTime > 0 else { return }
+        let dt = min(max(CGFloat(now - lastFrameTime), 0.001), 0.033)
+
+        let g: CGFloat = 9.81
+        let damping: CGFloat = 0.998
+
+        for b in balls {
+            if !b.isDragging {
+                let alpha = -(g / max(b.stringLength / 50, 0.5)) * sin(b.theta)
+                b.omega += alpha * dt * 4.0
+                b.omega *= damping
+                b.theta += b.omega * dt * 4.0
+            }
+            b.updatePosition()
+        }
+
+        var collisionOccurred = false
+        var maxImpactVel: CGFloat = 0
+
+        for _ in 0..<4 {
+            for i in 0..<4 {
+                let b1 = balls[i]
+                let b2 = balls[i + 1]
+                let minDistance = b1.radius + b2.radius
+                let currentDist = b2.currentX - b1.currentX
+
+                if currentDist < minDistance {
+                    let overlap = minDistance - currentDist
+                    if !b1.isDragging && !b2.isDragging {
+                        b1.theta -= (overlap / b1.stringLength) * 0.5
+                        b2.theta += (overlap / b2.stringLength) * 0.5
+
+                        let relativeVel = b1.omega - b2.omega
+                        if relativeVel > 0 {
+                            let temp = b1.omega
+                            b1.omega = b2.omega * 0.99
+                            b2.omega = temp * 0.99
+                            if relativeVel > 0.1 {
+                                collisionOccurred = true
+                                maxImpactVel = max(maxImpactVel, relativeVel)
+                            }
+                        }
+                    } else if b1.isDragging && !b2.isDragging {
+                        b2.theta += overlap / b2.stringLength
+                        if b2.omega < 0 { b2.omega = 0 }
+                    } else if !b1.isDragging && b2.isDragging {
+                        b1.theta -= overlap / b1.stringLength
+                        if b1.omega > 0 { b1.omega = 0 }
                     }
-                    ctx.stroke(stringPath, with: .color(.white.opacity(0.6)), lineWidth: 2)
-
-                    let ballRect = CGRect(x: bx - ballR, y: by - ballR, width: ballR * 2, height: ballR * 2)
-                    ctx.fill(
-                        Path(ellipseIn: ballRect),
-                        with: .radialGradient(
-                            Gradient(colors: [Color.white, Color(hex: "#94A3B8"), Color(hex: "#334155")]),
-                            center: CGPoint(x: bx - 8, y: by - 8),
-                            startRadius: 2,
-                            endRadius: ballR * 1.4
-                        )
-                    )
+                    b1.updatePosition()
+                    b2.updatePosition()
                 }
-            }
-            .frame(height: 280)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                amplitude = 0.72
-                AudioHapticEngine.shared.playCradleClack()
-            }
-            .onReceive(timer) { _ in
-                if amplitude > 0.015 {
-                    phase += 0.11
-                    amplitude *= 0.996
-                    let half = Int(phase / .pi)
-                    if half != lastHalfCycle {
-                        lastHalfCycle = half
-                        AudioHapticEngine.shared.playCradleClack()
-                    }
-                } else {
-                    amplitude = 0
-                }
-            }
-
-            Button {
-                amplitude = 0.78
-                AudioHapticEngine.shared.playCradleClack()
-            } label: {
-                Label("Thả bi va chạm", systemImage: "play.fill")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(Capsule().fill(Color(hex: "#64748B")))
             }
         }
-        .padding()
+
+        if collisionOccurred && maxImpactVel > 0.15 {
+            let ratio = Float(min(max(maxImpactVel / 4.0, 0.15), 1.0))
+            AudioHapticEngine.shared.playCradleClack(intensity: ratio)
+        }
+        tick &+= 1
+    }
+
+    func handleDragChanged(at location: CGPoint) {
+        if activeDraggedBall == nil {
+            var closest: Ball?
+            var minDist: CGFloat = .greatestFiniteMagnitude
+            for b in balls {
+                let d = hypot(location.x - b.currentX, location.y - b.currentY)
+                if d < b.radius * 2.2 && d < minDist {
+                    minDist = d
+                    closest = b
+                }
+            }
+            if let b = closest {
+                activeDraggedBall = b
+                b.isDragging = true
+                b.omega = 0
+                AudioHapticEngine.shared.haptic(.light)
+            }
+        }
+
+        if let b = activeDraggedBall {
+            let dx = location.x - b.anchorX
+            let dy = max(location.y - b.anchorY, b.stringLength * 0.4)
+            b.theta = min(max(atan2(dx, dy), -1.1), 1.1)
+            b.omega = 0
+            b.updatePosition()
+            tick &+= 1
+        }
+    }
+
+    func handleDragEnded() {
+        if let b = activeDraggedBall {
+            b.isDragging = false
+            activeDraggedBall = nil
+            AudioHapticEngine.shared.haptic(.light)
+        }
+    }
+
+    func resetAndStart() {
+        for b in balls {
+            b.theta = 0
+            b.omega = 0
+            b.isDragging = false
+            b.updatePosition()
+        }
+        balls[0].theta = -0.55
+        balls[0].updatePosition()
+        AudioHapticEngine.shared.playCradleClack(intensity: 0.8)
+        tick &+= 1
+    }
+}
+
+struct NewtonsCradleToyView: View {
+    @StateObject private var model = CradlePhysicsModel()
+    private let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            Color(hex: "#171413").ignoresSafeArea()
+
+            VStack(spacing: 12) {
+                Text("Kéo và thả bất kỳ viên bi thép nào")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.75))
+
+                GeometryReader { geo in
+                    Canvas { ctx, _ in
+                        _ = model.tick
+                        let balls = model.balls
+                        guard let first = balls.first, let last = balls.last else { return }
+
+                        // Top chrome frame bar
+                        let leftAnchor = first.anchorX - first.radius * 2
+                        let rightAnchor = last.anchorX + last.radius * 2
+                        let barY = first.anchorY
+                        var barPath = Path()
+                        barPath.move(to: CGPoint(x: leftAnchor, y: barY))
+                        barPath.addLine(to: CGPoint(x: rightAnchor, y: barY))
+                        ctx.stroke(
+                            barPath,
+                            with: .color(Color(hex: "#94A3B8")),
+                            style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                        )
+
+                        // Drop shadows on desk surface
+                        let deskY = barY + first.stringLength + first.radius * 1.5
+                        for b in balls {
+                            let shadowScale = min(max(1.0 - (deskY - b.currentY) / 200, 0.5), 1.2)
+                            let sw = b.radius * 1.6 * shadowScale
+                            let sh = b.radius * 0.55 * shadowScale
+                            let sRect = CGRect(x: b.currentX - sw / 2, y: deskY - sh / 2, width: sw, height: sh)
+                            ctx.fill(Path(ellipseIn: sRect), with: .color(Color.black.opacity(0.28)))
+                        }
+
+                        // V-shaped suspension strings
+                        for b in balls {
+                            var sPath = Path()
+                            sPath.move(to: CGPoint(x: b.anchorX - 6, y: b.anchorY))
+                            sPath.addLine(to: CGPoint(x: b.currentX, y: b.currentY - b.radius))
+                            sPath.move(to: CGPoint(x: b.anchorX + 6, y: b.anchorY))
+                            sPath.addLine(to: CGPoint(x: b.currentX, y: b.currentY - b.radius))
+                            ctx.stroke(sPath, with: .color(Color(white: 0.8, opacity: 0.65)), lineWidth: 1.5)
+                        }
+
+                        // Steel balls
+                        for b in balls {
+                            let rect = CGRect(x: b.currentX - b.radius, y: b.currentY - b.radius, width: b.radius * 2, height: b.radius * 2)
+                            ctx.fill(
+                                Path(ellipseIn: rect),
+                                with: .radialGradient(
+                                    Gradient(stops: [
+                                        .init(color: .white, location: 0.0),
+                                        .init(color: Color(hex: "#E2E8F0"), location: 0.3),
+                                        .init(color: Color(hex: "#64748B"), location: 0.75),
+                                        .init(color: Color(hex: "#1E293B"), location: 1.0)
+                                    ]),
+                                    center: CGPoint(x: b.currentX - b.radius * 0.35, y: b.currentY - b.radius * 0.35),
+                                    startRadius: 1,
+                                    endRadius: b.radius * 1.1
+                                )
+                            )
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onAppear { model.configureIfNeeded(size: geo.size) }
+                    .onChange(of: geo.size) { newSize in model.configureIfNeeded(size: newSize) }
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                model.handleDragChanged(at: value.location)
+                            }
+                            .onEnded { _ in
+                                model.handleDragEnded()
+                            }
+                    )
+                }
+
+                Button {
+                    model.resetAndStart()
+                } label: {
+                    Label("Thả bi va chạm", systemImage: "play.fill")
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .background(Capsule().fill(Color(hex: "#64748B")))
+                }
+            }
+            .padding()
+        }
+        .onReceive(timer) { _ in
+            model.step()
+        }
     }
 }
 
@@ -287,152 +472,383 @@ struct RetractablePenToyView: View {
     }
 }
 
-// MARK: - 8. Xylophone (C5 - C6)
-struct XylophoneToyView: View {
-    let notes = ["C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"]
-    let colors: [Color] = [
-        Color(hex: "#EF4444"), Color(hex: "#F97316"), Color(hex: "#EAB308"), Color(hex: "#22C55E"),
-        Color(hex: "#06B6D4"), Color(hex: "#3B82F6"), Color(hex: "#8B5CF6"), Color(hex: "#EC4899")
-    ]
-    @State private var activeBar: Int? = nil
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Text("Chạm hoặc lướt qua các phím gỗ C5 – C6")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.8))
-
-            VStack(spacing: 10) {
-                ForEach(0..<8, id: \.self) { i in
-                    let widthFraction = 1.0 - CGFloat(i) * 0.055
-                    GeometryReader { geo in
-                        HStack {
-                            Spacer()
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 14)
-                                    .fill(colors[i])
-                                    .shadow(color: colors[i].opacity(activeBar == i ? 0.8 : 0.35), radius: activeBar == i ? 12 : 4)
-                                HStack {
-                                    Circle().fill(Color.white.opacity(0.55)).frame(width: 10, height: 10)
-                                    Spacer()
-                                    Text(notes[i])
-                                        .font(.system(size: 16, weight: .heavy, design: .rounded))
-                                        .foregroundColor(.white)
-                                    Spacer()
-                                    Circle().fill(Color.white.opacity(0.55)).frame(width: 10, height: 10)
-                                }
-                                .padding(.horizontal, 18)
-                            }
-                            .frame(width: geo.size.width * widthFraction)
-                            .scaleEffect(activeBar == i ? 0.96 : 1.0)
-                            Spacer()
-                        }
-                    }
-                    .frame(height: 44)
-                    .onTapGesture {
-                        playBar(i)
-                    }
-                }
-            }
-            .padding(.horizontal, 12)
-        }
-        .padding()
+// MARK: - 8. Xylophone (C5 - C6 with slide glissando & mahogany rails matching Android XylophoneView)
+final class XylophoneModel: ObservableObject {
+    struct KeyBar {
+        let index: Int
+        let noteName: String
+        let color: Color
+        var rect: CGRect = .zero
+        var strikeAnim: CGFloat = 0
     }
 
-    private func playBar(_ index: Int) {
-        AudioHapticEngine.shared.playXylophoneNote(index)
-        withAnimation(.spring(response: 0.15, dampingFraction: 0.5)) {
-            activeBar = index
+    let noteNames = ["C", "D", "E", "F", "G", "A", "B", "C'"]
+    let keyColors: [Color] = [
+        Color(hex: "#EF4444"), Color(hex: "#F97316"), Color(hex: "#FBBF24"), Color(hex: "#10B981"),
+        Color(hex: "#06B6D4"), Color(hex: "#3B82F6"), Color(hex: "#8B5CF6"), Color(hex: "#EC4899")
+    ]
+
+    var keys: [KeyBar] = []
+    @Published var tick: UInt64 = 0
+    private var lastTouchedKeyIndex: Int = -1
+    private var configuredSize: CGSize = .zero
+
+    init() {
+        keys = (0..<8).map { KeyBar(index: $0, noteName: noteNames[$0], color: keyColors[$0]) }
+    }
+
+    func updateLayout(size: CGSize) {
+        guard size.width > 10, size.height > 10 else { return }
+        if abs(configuredSize.width - size.width) < 1 && abs(configuredSize.height - size.height) < 1 { return }
+        configuredSize = size
+
+        let numKeys = keys.count
+        let availableHeight = size.height * 0.80
+        let startY = size.height * 0.10
+        let keyHeight = availableHeight / CGFloat(numKeys)
+        let maxWidth = size.width * 0.90
+
+        for i in 0..<numKeys {
+            let factor = 1.0 - (CGFloat(i) / CGFloat(numKeys - 1)) * 0.38
+            let kw = maxWidth * factor
+            let left = (size.width - kw) / 2
+            let top = startY + CGFloat(i) * keyHeight + 4
+            let height = max(18, keyHeight - 8)
+            keys[i].rect = CGRect(x: left, y: top, width: kw, height: height)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-            if activeBar == index { activeBar = nil }
+        tick &+= 1
+    }
+
+    func stepAnim() {
+        var changed = false
+        for i in keys.indices {
+            if keys[i].strikeAnim > 0 {
+                keys[i].strikeAnim = max(0, keys[i].strikeAnim - 0.08)
+                changed = true
+            }
+        }
+        if changed { tick &+= 1 }
+    }
+
+    func handleTouch(at location: CGPoint) {
+        for i in keys.indices {
+            if keys[i].rect.contains(location) {
+                if lastTouchedKeyIndex != i {
+                    keys[i].strikeAnim = 1.0
+                    lastTouchedKeyIndex = i
+                    AudioHapticEngine.shared.playXylophoneNote(i)
+                    tick &+= 1
+                }
+                return
+            }
+        }
+    }
+
+    func handleTouchEnded() {
+        lastTouchedKeyIndex = -1
+    }
+}
+
+struct XylophoneToyView: View {
+    @StateObject private var model = XylophoneModel()
+    private let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            Color(hex: "#271815").ignoresSafeArea()
+
+            VStack(spacing: 8) {
+                Text("Chạm hoặc lướt tay qua các phím gỗ C – C'")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.75))
+
+                GeometryReader { geo in
+                    Canvas { ctx, size in
+                        _ = model.tick
+                        guard let firstRect = model.keys.first?.rect,
+                              let lastRect = model.keys.last?.rect,
+                              firstRect.width > 0 else { return }
+
+                        // Dark mahogany rails underneath keys
+                        let leftRailX = size.width * 0.16
+                        let rightRailX = size.width * 0.84
+                        let topRailY = firstRect.minY - 6
+                        let botRailY = lastRect.maxY + 6
+
+                        var rails = Path()
+                        rails.move(to: CGPoint(x: leftRailX, y: topRailY))
+                        rails.addLine(to: CGPoint(x: leftRailX + 24, y: botRailY))
+                        rails.move(to: CGPoint(x: rightRailX, y: topRailY))
+                        rails.addLine(to: CGPoint(x: rightRailX - 24, y: botRailY))
+                        ctx.stroke(
+                            rails,
+                            with: .color(Color(hex: "#451A03")),
+                            style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                        )
+
+                        for key in model.keys {
+                            let scale = 1.0 + key.strikeAnim * 0.04
+                            let cx = key.rect.midX
+                            let cy = key.rect.midY
+
+                            var keyCtx = ctx
+                            keyCtx.translateBy(x: cx, y: cy)
+                            keyCtx.scaleBy(x: scale, y: scale)
+                            keyCtx.translateBy(x: -cx, y: -cy)
+
+                            // Shadow
+                            let shadowRect = key.rect.offsetBy(dx: 2, dy: 4)
+                            keyCtx.fill(
+                                Path(roundedRect: shadowRect, cornerRadius: 10),
+                                with: .color(Color.black.opacity(0.32))
+                            )
+
+                            // Bar body
+                            let barPath = Path(roundedRect: key.rect, cornerRadius: 10)
+                            keyCtx.fill(barPath, with: .color(key.color))
+
+                            // Metallic highlight bevel
+                            keyCtx.stroke(barPath, with: .color(Color.white.opacity(0.38)), lineWidth: 1.5)
+
+                            // Mounting pins
+                            let pinR: CGFloat = 4
+                            let leftPin = CGRect(x: key.rect.minX + 12 - pinR, y: cy - pinR, width: pinR * 2, height: pinR * 2)
+                            let rightPin = CGRect(x: key.rect.maxX - 12 - pinR, y: cy - pinR, width: pinR * 2, height: pinR * 2)
+                            keyCtx.fill(Path(ellipseIn: leftPin), with: .color(Color(hex: "#D1D5DB")))
+                            keyCtx.fill(Path(ellipseIn: rightPin), with: .color(Color(hex: "#D1D5DB")))
+
+                            // Note label
+                            keyCtx.draw(
+                                Text(key.noteName)
+                                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                                    .foregroundColor(.white),
+                                at: CGPoint(x: cx, y: cy)
+                            )
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onAppear { model.updateLayout(size: geo.size) }
+                    .onChange(of: geo.size) { newSize in model.updateLayout(size: newSize) }
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                model.handleTouch(at: value.location)
+                            }
+                            .onEnded { _ in
+                                model.handleTouchEnded()
+                            }
+                    )
+                }
+            }
+            .padding()
+        }
+        .onReceive(timer) { _ in
+            model.stepAnim()
         }
     }
 }
 
-// MARK: - 9. Bamboo Wind Chimes
-struct BambooChimesToyView: View {
-    @State private var swayAngles: [Double] = [0, 0, 0, 0, 0, 0]
-    let lengths: [CGFloat] = [210, 185, 165, 195, 175, 150]
+// MARK: - 9. Bamboo Wind Chimes (5-tube pendulum + collision physics matching Android BambooChimesView)
+final class BambooChimesPhysicsModel: ObservableObject {
+    final class Tube {
+        let index: Int
+        let lengthFactor: CGFloat
+        var anchorX: CGFloat = 0
+        var anchorY: CGFloat = 0
+        var length: CGFloat = 180
+        var width: CGFloat = 24
+        var angle: CGFloat = 0
+        var angularVelocity: CGFloat = 0
 
-    var body: some View {
-        VStack(spacing: 24) {
-            Text("Vuốt ngang hoặc chạm vào từng ống tre")
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.8))
-
-            VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(hex: "#78350F"))
-                    .frame(width: 280, height: 18)
-
-                HStack(alignment: .top, spacing: 18) {
-                    ForEach(0..<6, id: \.self) { i in
-                        VStack(spacing: 0) {
-                            Rectangle()
-                                .fill(Color.white.opacity(0.5))
-                                .frame(width: 2, height: 34)
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color(hex: "#E6CCB2"), Color(hex: "#B08968"), Color(hex: "#7F5539")],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                )
-                                .frame(width: 26, height: lengths[i])
-                                .overlay(
-                                    Rectangle()
-                                        .fill(Color(hex: "#582F0E").opacity(0.45))
-                                        .frame(height: 3)
-                                )
-                        }
-                        .rotationEffect(.degrees(swayAngles[i]), anchor: .top)
-                        .onTapGesture {
-                            triggerChime(i)
-                        }
-                    }
-                }
-            }
-            .frame(height: 310, alignment: .top)
-            .gesture(
-                DragGesture()
-                    .onEnded { _ in
-                        for i in 0..<6 {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.08) {
-                                triggerChime(i)
-                            }
-                        }
-                    }
-            )
-
-            Button {
-                for i in 0..<6 {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.1) {
-                        triggerChime(i)
-                    }
-                }
-            } label: {
-                Label("Gió thổi qua chuông tre", systemImage: "wind")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 12)
-                    .background(Capsule().fill(Color(hex: "#B08968")))
-            }
+        init(index: Int, lengthFactor: CGFloat) {
+            self.index = index
+            self.lengthFactor = lengthFactor
         }
-        .padding()
+
+        func update(dt: CGFloat) {
+            let gravity: CGFloat = 25.0
+            let damping: CGFloat = 0.985
+            let accel = -gravity * sin(angle)
+            angularVelocity += accel * dt
+            angularVelocity *= damping
+            angle += angularVelocity * dt
+        }
     }
 
-    private func triggerChime(_ i: Int) {
-        AudioHapticEngine.shared.playBambooChime(i)
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.3)) {
-            swayAngles[i] = Double.random(in: -16...16)
+    let tubes: [Tube] = [
+        Tube(index: 0, lengthFactor: 0.65),
+        Tube(index: 1, lengthFactor: 0.85),
+        Tube(index: 2, lengthFactor: 1.00),
+        Tube(index: 3, lengthFactor: 0.80),
+        Tube(index: 4, lengthFactor: 0.60)
+    ]
+
+    @Published var tick: UInt64 = 0
+    private var lastTime: TimeInterval = 0
+    private var configuredSize: CGSize = .zero
+    private var lastSoundTime: TimeInterval = 0
+
+    func configureIfNeeded(size: CGSize) {
+        guard size.width > 10, size.height > 10 else { return }
+        if abs(configuredSize.width - size.width) < 1 && abs(configuredSize.height - size.height) < 1 { return }
+        configuredSize = size
+
+        let hangerY = size.height * 0.14
+        let spacing = (size.width * 0.70) / CGFloat(tubes.count - 1)
+        let startX = size.width * 0.15
+        let baseLength = size.height * 0.50
+
+        for i in tubes.indices {
+            let t = tubes[i]
+            t.anchorX = startX + CGFloat(i) * spacing
+            t.anchorY = hangerY
+            t.length = baseLength * t.lengthFactor
+            t.width = min(max(size.width * 0.08, 20), 34)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            withAnimation(.spring(response: 0.8, dampingFraction: 0.4)) {
-                swayAngles[i] = 0
+        tick &+= 1
+    }
+
+    func step() {
+        let now = CACurrentMediaTime()
+        defer { lastTime = now }
+        guard lastTime > 0 else { return }
+        let dt = min(max(CGFloat(now - lastTime), 0.001), 0.033)
+
+        for t in tubes {
+            t.update(dt: dt)
+        }
+        checkCollisions(now: now)
+        tick &+= 1
+    }
+
+    private func checkCollisions(now: TimeInterval) {
+        for i in 0..<(tubes.count - 1) {
+            let t1 = tubes[i]
+            let t2 = tubes[i + 1]
+
+            let tipX1 = t1.anchorX + t1.length * sin(t1.angle)
+            let tipX2 = t2.anchorX + t2.length * sin(t2.angle)
+
+            if tipX1 + t1.width * 0.6 >= tipX2 - t2.width * 0.6 {
+                let relVel = abs(t1.angularVelocity - t2.angularVelocity)
+                let temp = t1.angularVelocity
+                t1.angularVelocity = t2.angularVelocity * 0.8
+                t2.angularVelocity = temp * 0.8
+
+                if relVel > 0.4 && (now - lastSoundTime > 0.06) {
+                    lastSoundTime = now
+                    AudioHapticEngine.shared.playBambooChime(i)
+                }
             }
+        }
+    }
+
+    func handleTouch(at location: CGPoint) {
+        for t in tubes {
+            let dx = abs(location.x - t.anchorX)
+            if dx < t.width * 1.5 && location.y > t.anchorY && location.y < t.anchorY + t.length + 30 {
+                t.angularVelocity = (location.x - t.anchorX) * 0.14
+                AudioHapticEngine.shared.haptic(.light)
+            }
+        }
+        tick &+= 1
+    }
+
+    func blowWind() {
+        for i in tubes.indices {
+            tubes[i].angle = (i % 2 == 0) ? 0.25 : -0.25
+            tubes[i].angularVelocity = 0
+        }
+        AudioHapticEngine.shared.playBambooChime(0)
+        tick &+= 1
+    }
+}
+
+struct BambooChimesToyView: View {
+    @StateObject private var model = BambooChimesPhysicsModel()
+    private let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            Color(hex: "#1B2A20").ignoresSafeArea()
+
+            VStack(spacing: 12) {
+                Text("Vuốt qua các ống tre để chúng đung đưa và va vào nhau")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.75))
+
+                GeometryReader { geo in
+                    Canvas { ctx, size in
+                        _ = model.tick
+                        let hangerY = size.height * 0.14
+                        let hangerRect = CGRect(x: size.width * 0.10, y: hangerY - 12, width: size.width * 0.80, height: 16)
+                        ctx.fill(Path(roundedRect: hangerRect, cornerRadius: 8), with: .color(Color(hex: "#78350F")))
+
+                        let stringHang: CGFloat = 18
+
+                        for t in model.tubes {
+                            var tubeCtx = ctx
+                            tubeCtx.translateBy(x: t.anchorX, y: t.anchorY)
+                            tubeCtx.rotate(by: .radians(Double(-t.angle)))
+
+                            // Suspension string
+                            var strPath = Path()
+                            strPath.move(to: .zero)
+                            strPath.addLine(to: CGPoint(x: 0, y: stringHang))
+                            tubeCtx.stroke(strPath, with: .color(Color(hex: "#A3A3A3")), lineWidth: 1.5)
+
+                            // Bamboo tube body
+                            let topY = stringHang
+                            let botY = stringHang + t.length
+                            let hw = t.width / 2
+                            let tubeRect = CGRect(x: -hw, y: topY, width: t.width, height: t.length)
+                            tubeCtx.fill(Path(roundedRect: tubeRect, cornerRadius: 5), with: .color(Color(hex: "#D4A373")))
+
+                            // Bamboo nodes / segments
+                            let numNodes = max(1, Int(t.length / 55))
+                            for n in 1...numNodes {
+                                let ny = topY + (t.length / CGFloat(numNodes + 1)) * CGFloat(n)
+                                var nodePath = Path()
+                                nodePath.move(to: CGPoint(x: -hw, y: ny))
+                                nodePath.addLine(to: CGPoint(x: hw, y: ny))
+                                tubeCtx.stroke(nodePath, with: .color(Color(hex: "#A98467")), lineWidth: 2.5)
+                            }
+
+                            // Hollow angled bottom opening
+                            var cutPath = Path()
+                            cutPath.move(to: CGPoint(x: -hw, y: botY - 14))
+                            cutPath.addLine(to: CGPoint(x: hw, y: botY))
+                            cutPath.addLine(to: CGPoint(x: -hw, y: botY))
+                            cutPath.closeSubpath()
+                            tubeCtx.fill(cutPath, with: .color(Color(hex: "#4A3B32")))
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onAppear { model.configureIfNeeded(size: geo.size) }
+                    .onChange(of: geo.size) { newSize in model.configureIfNeeded(size: newSize) }
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                model.handleTouch(at: value.location)
+                            }
+                    )
+                }
+
+                Button {
+                    model.blowWind()
+                } label: {
+                    Label("Gió thổi qua chuông tre", systemImage: "wind")
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 12)
+                        .background(Capsule().fill(Color(hex: "#B08968")))
+                }
+            }
+            .padding()
+        }
+        .onReceive(timer) { _ in
+            model.step()
         }
     }
 }

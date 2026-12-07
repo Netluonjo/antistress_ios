@@ -84,14 +84,16 @@ final class AudioHapticEngine: ObservableObject {
         playTone(frequency: isOn ? 1100 : 820, duration: 0.05, decay: 55.0, volume: 0.4, noiseMix: 0.4)
     }
 
-    func playSlimeSquish() {
+    func playSlimeSquish(pitch: Double = 1.0) {
         haptic(.soft)
-        playTone(frequency: Double.random(in: 180...280), duration: 0.12, decay: 18.0, volume: 0.25, noiseMix: 0.2)
+        let baseFreq = Double.random(in: 180...280) * max(0.7, min(1.5, pitch))
+        playTone(frequency: baseFreq, duration: 0.12, decay: 18.0, volume: 0.25, noiseMix: 0.2)
     }
 
-    func playCradleClack() {
+    func playCradleClack(intensity: Float = 1.0) {
         haptic(.medium)
-        playTone(frequency: 1850, duration: 0.08, decay: 45.0, volume: 0.45, noiseMix: 0.25)
+        let vol = max(0.15, min(1.0, intensity)) * 0.45
+        playTone(frequency: 1850, duration: 0.08, decay: 45.0, volume: vol, noiseMix: 0.25)
     }
 
     func playPenClick(out: Bool) {

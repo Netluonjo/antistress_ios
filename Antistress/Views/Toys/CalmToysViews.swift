@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 // MARK: - 10. Lotus Pond & Koi Fish
 struct PondRipple: Identifiable {
@@ -201,78 +202,196 @@ struct WindowWipeToyView: View {
     }
 }
 
-// MARK: - 13. Coin Polish
+// MARK: - 13. Coin Polish (Real tarnish/verdigris erasing matching Android CoinPolishView)
+private struct PolishStroke {
+    var points: [CGPoint]
+}
+
 struct CoinPolishToyView: View {
-    @State private var polishProgress: Double = 0.0
+    @State private var strokes: [PolishStroke] = []
+    @State private var currentPoints: [CGPoint] = []
+    @State private var lastSoundTime: TimeInterval = 0
+
+    // Deterministic verdigris patina spots (normalized offset angle & distance ratio & radius)
+    private let patinaSpots: [(angle: Double, distRatio: CGFloat, radius: CGFloat)] = {
+        var state: UInt64 = 123
+        func nextDouble() -> Double {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Double((state >> 33) & 0xFFFFFFFF) / Double(UInt32.max)
+        }
+        return (0..<40).map { _ in
+            (
+                angle: nextDouble() * 2 * .pi,
+                distRatio: CGFloat(nextDouble()) * 0.85,
+                radius: 8 + CGFloat(nextDouble()) * 13
+            )
+        }
+    }()
 
     var body: some View {
-        VStack(spacing: 24) {
-            Text("Độ sáng bóng: \(Int(polishProgress * 100))%")
-                .font(.system(size: 18, weight: .bold, design: .monospaced))
-                .foregroundColor(Color(hex: "#FACC15"))
+        ZStack {
+            Color(hex: "#450A0A").ignoresSafeArea()
 
-            ZStack {
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [Color(hex: "#FEF08A"), Color(hex: "#EAB308"), Color(hex: "#A16207")],
-                            center: .topLeading,
-                            startRadius: 15,
-                            endRadius: 130
+            VStack(spacing: 16) {
+                Text("Chà nhẹ tay lên đồng xu để đánh bóng lớp gỉ sét!")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.8))
+
+                GeometryReader { _ in
+                    Canvas { ctx, size in
+                        let cx = size.width / 2
+                        let cy = size.height / 2
+                        let radius = min(size.width * 0.38, 160)
+
+                        // 1. Coin drop shadow
+                        let shadowRect = CGRect(
+                            x: cx + 4 - radius * 1.02,
+                            y: cy + 9 - radius * 1.02,
+                            width: radius * 2.04,
+                            height: radius * 2.04
                         )
-                    )
-                    .frame(width: 220, height: 220)
-                    .overlay(Circle().stroke(Color(hex: "#CA8A04"), lineWidth: 10))
-                    .overlay(
-                        VStack {
-                            Image(systemName: "crown.fill")
-                                .font(.system(size: 46))
-                            Text("1977")
-                                .font(.system(size: 28, weight: .black, design: .serif))
+                        ctx.fill(Path(ellipseIn: shadowRect), with: .color(Color.black.opacity(0.35)))
+
+                        // 2. Gleaming brilliant gold coin base
+                        let coinRect = CGRect(x: cx - radius, y: cy - radius, width: radius * 2, height: radius * 2)
+                        ctx.fill(
+                            Path(ellipseIn: coinRect),
+                            with: .radialGradient(
+                                Gradient(stops: [
+                                    .init(color: Color(hex: "#FEF08A"), location: 0.0),
+                                    .init(color: Color(hex: "#F59E0B"), location: 0.65),
+                                    .init(color: Color(hex: "#B45309"), location: 1.0)
+                                ]),
+                                center: CGPoint(x: cx - radius * 0.3, y: cy - radius * 0.35),
+                                startRadius: 2,
+                                endRadius: radius * 1.3
+                            )
+                        )
+
+                        // Outer coin milled edge (2 rings + 48 beaded dots)
+                        let outerRim = CGRect(x: cx - radius * 0.95, y: cy - radius * 0.95, width: radius * 1.90, height: radius * 1.90)
+                        let innerRim = CGRect(x: cx - radius * 0.90, y: cy - radius * 0.90, width: radius * 1.80, height: radius * 1.80)
+                        ctx.stroke(Path(ellipseIn: outerRim), with: .color(Color(hex: "#78350F")), lineWidth: 3)
+                        ctx.stroke(Path(ellipseIn: innerRim), with: .color(Color(hex: "#78350F")), lineWidth: 3)
+
+                        for i in 0..<48 {
+                            let ang = (Double(i) / 48.0) * 2.0 * .pi
+                            let dx = cx + radius * 0.925 * CGFloat(cos(ang))
+                            let dy = cy + radius * 0.925 * CGFloat(sin(ang))
+                            let dotRect = CGRect(x: dx - 2, y: dy - 2, width: 4, height: 4)
+                            ctx.fill(Path(ellipseIn: dotRect), with: .color(Color(hex: "#FEF08A")))
                         }
-                        .foregroundColor(Color(hex: "#854D0E").opacity(0.85))
-                    )
 
-                // Tarnish Overlay Fading Out
-                Circle()
-                    .fill(Color(hex: "#44403C").opacity(max(0, 0.88 - polishProgress * 0.88)))
-                    .frame(width: 220, height: 220)
+                        // 3. Central classical relief (sunburst rays + 5-point star)
+                        let centerCircle = CGRect(x: cx - radius * 0.35, y: cy - radius * 0.35, width: radius * 0.70, height: radius * 0.70)
+                        ctx.fill(Path(ellipseIn: centerCircle), with: .color(Color(hex: "#FEF08A")))
 
-                if polishProgress >= 0.99 {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 42))
-                        .foregroundColor(.white)
-                        .offset(x: 68, y: -68)
-                }
-            }
-            .shadow(color: Color(hex: "#FACC15").opacity(polishProgress * 0.7), radius: 24)
-            .gesture(
-                DragGesture(minimumDistance: 2)
-                    .onChanged { _ in
-                        if polishProgress < 1.0 {
-                            polishProgress = min(1.0, polishProgress + 0.012)
-                            if Int(polishProgress * 100) % 10 == 0 {
-                                AudioHapticEngine.shared.playSparkle()
+                        var raysPath = Path()
+                        for i in 0..<12 {
+                            let ang = Double(i) * 30.0 * .pi / 180.0
+                            let x1 = cx + radius * 0.42 * CGFloat(cos(ang))
+                            let y1 = cy + radius * 0.42 * CGFloat(sin(ang))
+                            let x2 = cx + radius * 0.65 * CGFloat(cos(ang))
+                            let y2 = cy + radius * 0.65 * CGFloat(sin(ang))
+                            raysPath.move(to: CGPoint(x: x1, y: y1))
+                            raysPath.addLine(to: CGPoint(x: x2, y: y2))
+                        }
+                        ctx.stroke(
+                            raysPath,
+                            with: .color(Color(hex: "#FBBF24")),
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                        )
+
+                        let starPath = makeStarPath(cx: cx, cy: cy, points: 5, outerR: radius * 0.22, innerR: radius * 0.10)
+                        ctx.fill(starPath, with: .color(Color(hex: "#FFFBEB")))
+
+                        // 4. Tarnished grime & verdigris layer erased by user's strokes
+                        ctx.drawLayer { layerCtx in
+                            layerCtx.fill(Path(ellipseIn: coinRect), with: .color(Color(hex: "#27272A")))
+
+                            let patinaColor = Color(red: 4 / 255, green: 120 / 255, blue: 87 / 255, opacity: 160 / 255)
+                            for spot in patinaSpots {
+                                let dist = spot.distRatio * radius
+                                let px = cx + dist * CGFloat(cos(spot.angle))
+                                let py = cy + dist * CGFloat(sin(spot.angle))
+                                let spotRect = CGRect(x: px - spot.radius, y: py - spot.radius, width: spot.radius * 2, height: spot.radius * 2)
+                                layerCtx.fill(Path(ellipseIn: spotRect), with: .color(patinaColor))
+                            }
+
+                            layerCtx.blendMode = .destinationOut
+                            let eraseStyle = StrokeStyle(lineWidth: 32, lineCap: .round, lineJoin: .round)
+
+                            for s in strokes {
+                                if let path = strokePath(from: s.points) {
+                                    layerCtx.stroke(path, with: .color(.black), style: eraseStyle)
+                                }
+                            }
+                            if let path = strokePath(from: currentPoints) {
+                                layerCtx.stroke(path, with: .color(.black), style: eraseStyle)
                             }
                         }
                     }
-            )
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                currentPoints.append(value.location)
+                                let now = CACurrentMediaTime()
+                                if now - lastSoundTime > 0.13 {
+                                    lastSoundTime = now
+                                    AudioHapticEngine.shared.playSparkle()
+                                }
+                            }
+                            .onEnded { _ in
+                                if !currentPoints.isEmpty {
+                                    strokes.append(PolishStroke(points: currentPoints))
+                                    currentPoints = []
+                                }
+                            }
+                    )
+                }
 
-            Text("Chà nhẹ tay lên đồng xu để đánh bóng!")
-                .font(.system(size: 14, design: .rounded))
-                .foregroundColor(.white.opacity(0.8))
-
-            Button("Lấy đồng xu cũ mới") {
-                withAnimation { polishProgress = 0 }
-                AudioHapticEngine.shared.haptic(.light)
+                Button("Lấy đồng xu cũ mới") {
+                    strokes.removeAll()
+                    currentPoints.removeAll()
+                    AudioHapticEngine.shared.haptic(.light)
+                }
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(Color(hex: "#CA8A04")))
             }
-            .font(.system(size: 14, weight: .bold, design: .rounded))
-            .foregroundColor(.white)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-            .background(Capsule().fill(Color(hex: "#CA8A04")))
+            .padding()
         }
-        .padding()
+    }
+
+    private func strokePath(from points: [CGPoint]) -> Path? {
+        guard let first = points.first else { return nil }
+        var p = Path()
+        if points.count == 1 {
+            p.addEllipse(in: CGRect(x: first.x - 16, y: first.y - 16, width: 32, height: 32))
+        } else {
+            p.move(to: first)
+            for pt in points.dropFirst() {
+                p.addLine(to: pt)
+            }
+        }
+        return p
+    }
+
+    private func makeStarPath(cx: CGFloat, cy: CGFloat, points: Int, outerR: CGFloat, innerR: CGFloat) -> Path {
+        var path = Path()
+        let step = Double.pi / Double(points)
+        var angle = -Double.pi / 2.0
+        path.move(to: CGPoint(x: cx + outerR * CGFloat(cos(angle)), y: cy + outerR * CGFloat(sin(angle))))
+        for i in 0..<(points * 2) {
+            let r = (i % 2 == 1) ? outerR : innerR
+            path.addLine(to: CGPoint(x: cx + r * CGFloat(cos(angle)), y: cy + r * CGFloat(sin(angle))))
+            angle += step
+        }
+        path.closeSubpath()
+        return path
     }
 }
 
