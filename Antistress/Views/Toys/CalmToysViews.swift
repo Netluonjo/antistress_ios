@@ -487,8 +487,8 @@ struct ZenGardenToyView: View {
                     .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color(hex: "#78716C"), lineWidth: 10))
 
                 Canvas { ctx, size in
-                    let drawRake: ([CGPoint]) -> Void = { pts in
-                        guard pts.count > 1 else { return }
+                    for pts in rakePaths + [currentPath] {
+                        guard pts.count > 1 else { continue }
                         for offset in [-10.0, 0.0, 10.0] {
                             var p = Path()
                             p.move(to: CGPoint(x: pts[0].x, y: pts[0].y + offset))
@@ -498,8 +498,6 @@ struct ZenGardenToyView: View {
                             ctx.stroke(p, with: .color(Color(hex: "#D6D3D1")), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                         }
                     }
-                    rakePaths.forEach(drawRake)
-                    drawRake(currentPath)
 
                     // River Zen Stones
                     ctx.fill(Path(ellipseIn: CGRect(x: size.width * 0.24, y: size.height * 0.28, width: 58, height: 42)), with: .color(Color(hex: "#57534E")))
